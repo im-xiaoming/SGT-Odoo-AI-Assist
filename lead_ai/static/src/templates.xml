@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="lead_ai.Chat">
+        <div class="d-flex h-100">
+            <div class="d-flex flex-column border-end p-2 overflow-auto" style="width: 260px; min-width: 260px">
+                <button class="btn btn-primary mb-2" t-att-disabled="this.state.loading" t-on-click="() => this.newChat()">
+                    <i class="oi me-1" data-icon="add" role="img"/>Cuộc trò chuyện mới
+                </button>
+                <t t-foreach="this.state.sessions" t-as="s" t-key="s.id">
+                    <div t-att-class="'d-flex align-items-center rounded px-2 py-1 mb-1 cursor-pointer ' + (s.id === this.state.sessionId ? 'bg-primary-subtle' : '')"
+                         t-on-click="() => this.open(s.id)">
+                        <span class="flex-grow-1 text-truncate" t-att-title="s.name" t-out="s.name"/>
+                        <button class="btn btn-link btn-sm text-muted p-0 ms-1" title="Xóa cuộc trò chuyện"
+                                t-on-click.stop="() => this.remove(s)">
+                            <i class="oi" data-icon="delete" role="img"/>
+                        </button>
+                    </div>
+                </t>
+            </div>
+            <div class="d-flex flex-column flex-grow-1 p-3 overflow-hidden">
+                <div class="flex-grow-1 overflow-auto mb-3">
+                    <div t-if="!this.state.messages.length" class="text-muted">
+                        Hỏi về lead, ví dụ: "Nguồn nào có tỉ lệ thắng cao nhất?" hoặc "Vẽ biểu đồ số lead theo quý năm 2024".
+                        Bạn cũng có thể nói "Hãy nhớ: tôi phụ trách nguồn Referral" để trợ lý ghi nhớ cho mọi cuộc trò chuyện.
+                    </div>
+                    <t t-foreach="this.state.messages" t-as="m" t-key="m_index">
+                        <div t-att-class="'mb-2 p-2 rounded ' + (m.role === 'user' ? 'bg-primary-subtle ms-5' : (m.error ? 'bg-danger-subtle me-5' : 'bg-light me-5'))">
+                            <div style="white-space: pre-wrap" t-out="this.renderText(m.content)"/>
+                            <t t-foreach="m.charts || []" t-as="c" t-key="c_index">
+                                <LeadAIChart chart="c"/>
+                            </t>
+                        </div>
+                    </t>
+                    <div t-if="this.state.loading" class="text-muted fst-italic">Đang phân tích...</div>
+                </div>
+                <div class="d-flex gap-2">
+                    <textarea class="form-control" rows="2" placeholder="Nhập câu hỏi, Enter để gửi (Shift+Enter xuống dòng)"
+                              t-model.proxy="this.state.input" t-on-keydown="(ev) => this.onKeydown(ev)"/>
+                    <button class="btn btn-primary" t-att-disabled="this.state.loading" t-on-click="() => this.send()">Gửi</button>
+                </div>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="lead_ai.Chart">
+        <div class="mt-2 bg-white" style="height: 320px">
+            <canvas t-ref="this.canvas.ref"/>
+        </div>
+    </t>
+
+</templates>

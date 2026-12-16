@@ -1,0 +1,4 @@
+# Holds the Odoo API key: never commit.
+odoo_conn.json
+__pycache__/
+lead_agent/data/
