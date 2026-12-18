@@ -1,0 +1,2 @@
+id,name,model_id,group_id/id,operation
+lead_report_manager,Lead reports,lead.report,sales_team.group_sale_manager,crud

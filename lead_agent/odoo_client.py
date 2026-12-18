@@ -1,7 +1,12 @@
 import json
+import socket
 
 import config
 import xmlrpc.client
+
+# A call to an Odoo that is still starting can block forever and hang agent startup; fail instead.
+# shortcut: process-wide socket timeout, use a custom xmlrpc Transport if something needs longer calls.
+socket.setdefaulttimeout(60)
 
 _c = json.loads(config.ODOO_CONN_FILE.read_text(encoding="utf-8"))
 

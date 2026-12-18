@@ -1,0 +1,10 @@
+<odoo>
+    <record id="ir_cron_lead_report" model="ir.cron">
+        <field name="name">Lead Reports: send due reports</field>
+        <field name="model_id" ref="model_lead_report"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_send()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+    </record>
+</odoo>

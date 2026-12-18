@@ -1,0 +1,103 @@
+<odoo>
+    <record id="lead_report_view_list" model="ir.ui.view">
+        <field name="name">lead.report.list</field>
+        <field name="model">lead.report</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="period"/>
+                <field name="repeat"/>
+                <field name="team_id"/>
+                <field name="user_ids" widget="many2many_tags"/>
+                <field name="next_send"/>
+                <field name="last_sent"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="lead_report_view_form" model="ir.ui.view">
+        <field name="name">lead.report.form</field>
+        <field name="model">lead.report</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_preview" type="object" string="Preview"/>
+                    <button name="action_send_now" type="object" string="Send Now" class="btn-primary"
+                            confirm="Send the report to all recipients now?"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name" placeholder="e.g. Weekly lead report"/></h1></div>
+                    <group>
+                        <group string="Report">
+                            <field name="period"/>
+                            <field name="team_id"/>
+                            <field name="user_ids" widget="many2many_tags"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                        <group string="Schedule">
+                            <field name="start_at"/>
+                            <field name="repeat"/>
+                            <label for="interval" invisible="repeat != 'custom'"/>
+                            <div class="o_row" invisible="repeat != 'custom'">
+                                <field name="interval" required="repeat == 'custom'"/>
+                                <field name="interval_unit" required="repeat == 'custom'"/>
+                            </div>
+                            <label string="On" for="mon" invisible="repeat != 'custom' or interval_unit != 'weeks'"/>
+                            <div class="d-flex flex-wrap gap-3" invisible="repeat != 'custom' or interval_unit != 'weeks'">
+                                <span><field name="mon" nolabel="1"/> Mon</span>
+                                <span><field name="tue" nolabel="1"/> Tue</span>
+                                <span><field name="wed" nolabel="1"/> Wed</span>
+                                <span><field name="thu" nolabel="1"/> Thu</span>
+                                <span><field name="fri" nolabel="1"/> Fri</span>
+                                <span><field name="sat" nolabel="1"/> Sat</span>
+                                <span><field name="sun" nolabel="1"/> Sun</span>
+                            </div>
+                            <field name="end_repeat" invisible="repeat == 'never'"/>
+                            <field name="tz"/>
+                            <field name="next_send"/>
+                            <field name="last_sent"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Content">
+                            <group>
+                                <group string="Sections">
+                                    <field name="show_summary"/>
+                                    <field name="show_trend"/>
+                                    <field name="show_sellers"/>
+                                    <field name="show_sources"/>
+                                    <field name="show_teams"/>
+                                </group>
+                                <group string="&#160;">
+                                    <field name="show_deals"/>
+                                    <field name="show_lost"/>
+                                    <field name="show_pipeline"/>
+                                    <field name="show_ai"/>
+                                    <field name="show_assessment"/>
+                                </group>
+                            </group>
+                            <group>
+                                <field name="top_n"/>
+                                <field name="note" placeholder="e.g. Focus this week: follow up Proposition leads."/>
+                            </group>
+                        </page>
+                        <page string="Report">
+                            <field name="last_report" nolabel="1"/>
+                            <p invisible="last_report" class="text-muted">Click Preview to see the report.</p>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_lead_report" model="ir.actions.act_window">
+        <field name="name">Lead Reports</field>
+        <field name="res_model">lead.report</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_lead_report" name="Lead Reports" parent="crm.crm_menu_config"
+              action="action_lead_report" sequence="90" groups="sales_team.group_sale_manager"/>
+</odoo>
