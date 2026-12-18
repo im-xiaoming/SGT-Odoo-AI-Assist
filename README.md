@@ -3,6 +3,7 @@
 Chat with your CRM leads inside Odoo. Ask stuff like "which source wins the most?" or "chart leads per quarter in 2024".
 
 - `lead_ai/`: Odoo addon (chat UI with sessions, at CRM → AI Assistant). Talks to the agent API.
+- `lead_assign/`: Odoo addon that suggests a salesperson for each lead. Needs the `lead_assign` API on port 8300 (separate project).
 - `lead_agent/`: the agent API. Ollama + LangGraph, with Odoo tools served over MCP. Not an Odoo addon.
 
 Built on Odoo 20.

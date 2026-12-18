@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_assign_train" model="ir.actions.server">
+        <field name="name">Retrain Model</field>
+        <field name="model_id" ref="crm.model_crm_lead"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_assign_train()</field>
+    </record>
+    <record id="action_assign_train_status" model="ir.actions.server">
+        <field name="name">Training Status</field>
+        <field name="model_id" ref="crm.model_crm_lead"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_assign_train_status()</field>
+    </record>
+    <record id="action_assign_unassigned" model="ir.actions.act_window">
+        <field name="name">Leads Without Salesperson</field>
+        <field name="res_model">crm.lead</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[("user_id", "=", False), ("won_status", "=", "pending")]</field>
+    </record>
+
+    <menuitem id="menu_assign_root" name="AI Lead Assignment" parent="crm.crm_menu_root" sequence="91"
+              groups="sales_team.group_sale_manager"/>
+    <menuitem id="menu_assign_unassigned" parent="menu_assign_root" action="action_assign_unassigned" sequence="5"/>
+    <menuitem id="menu_assign_train" parent="menu_assign_root" action="action_assign_train" sequence="10"/>
+    <menuitem id="menu_assign_train_status" parent="menu_assign_root" action="action_assign_train_status" sequence="20"/>
+</odoo>

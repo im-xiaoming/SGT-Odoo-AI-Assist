@@ -1,9 +1,11 @@
 import json
+import re
 import sqlite3
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import xmlrpc.client
 from functools import wraps
 
 import config
@@ -141,6 +143,39 @@ def win_probability(lead_name=None, top=10):
                 "candidates": [f"{l['name']} (created {l['x_sim_create_date']})" for l in leads[:5]]}
     # The model knows leads by name + original creation time (Odoo ids differ from the training data).
     return _ml_api("/predict", name=leads[0]["name"], create_date=leads[0]["x_sim_create_date"])
+
+
+def suggest_salesperson(lead_name=None, lead_id=None, top=10):
+    """Who should take a lead, from the lead_assign addon (same as its Suggest Salesperson button)."""
+    domain = [["won_status", "=", "pending"]]
+    if lead_id:
+        domain += [["id", "=", lead_id]]
+    elif lead_name:
+        domain += [["name", "ilike", lead_name]]
+    else:
+        domain += [["user_id", "=", False], ["team_id.member_ids", "!=", False]]
+    leads = odoo("crm.lead", "search_read", domain, fields=["name", "x_sim_create_date"])
+    if (lead_name or lead_id) and len(leads) != 1:
+        return {"error": f"{len(leads) or 'no'} open leads match",
+                "candidates": [{"lead_id": l["id"], "name": l["name"], "created": l["x_sim_create_date"]}
+                               for l in leads[:5]]}
+    ids = [l["id"] for l in leads]
+    try:
+        # All unassigned leads go in one call, so the workload is spread over the whole team.
+        if ids:
+            odoo("crm.lead", "action_suggest_user", ids)
+    except xmlrpc.client.Fault as e:
+        return {"error": e.faultString.strip().splitlines()[-1]}
+    rows = odoo("crm.lead", "read", ids, ["name", "team_id", "user_id", "ai_suggested_user_id", "ai_suggestion"])
+    # ai_suggestion starts with the pick: "Sales 9: 23% chance to win, ..."
+    rows = sorted(rows, key=lambda r: -int(re.search(r"(\d+)%", r["ai_suggestion"])[1]))[:top]
+    return {"matching_leads": len(ids), "assigned_now": False, "sorted_by": "chance to win, highest first",
+            "industry_fit_meaning": "above 0: this person does better in the lead's industry than in their other "
+                                    "industries; 0.00: industry unknown or no difference",
+            "suggestions": [
+        {"lead_id": r["id"], "lead": r["name"], "team": r["team_id"][1],
+         "current_salesperson": r["user_id"][1] if r["user_id"] else None,
+         "suggested_salesperson": r["ai_suggested_user_id"][1], "top_3": r["ai_suggestion"].split("\n")} for r in rows]}
 
 
 def ml_model(action="info"):

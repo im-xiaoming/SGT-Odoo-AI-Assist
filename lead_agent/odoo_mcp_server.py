@@ -76,6 +76,26 @@ def win_probability(lead_name: str | None = None, top: int = 10) -> dict:
 
 
 @mcp.tool()
+def suggest_salesperson(lead_name: str | None = None, lead_id: int | None = None, top: int = 10) -> dict:
+    """Suggest which salesperson should take a lead ("nên giao lead này cho ai", "gợi ý sale").
+    Only suggests: it never assigns the lead to anyone.
+
+    Args:
+        lead_name: Name (or part of it) of one open lead. Omit to get all open leads without a salesperson.
+        lead_id: Id of one lead, from candidates, when several leads share a name.
+        top: When no lead is given, how many leads to list.
+
+    Returns:
+        dict with matching_leads (count) and suggestions: list of {lead_id, lead, team, current_salesperson,
+            suggested_salesperson, top_3}. top_3 is best first: chance to win if that person takes the lead,
+            industry fit (see industry_fit_meaning) and open leads they hold.
+            The order also counts workload, so the first is not always the highest chance.
+            On failure: error, and candidates when the name matched several leads.
+    """
+    return lead_stats.suggest_salesperson(lead_name, lead_id, top)
+
+
+@mcp.tool()
 def ml_model(action: Literal["info", "train", "train_status"] = "info") -> dict:
     """Manage the win-probability model (MLOps): see the live model, retrain it, or check a retrain.
 

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="crm_lead_view_form_assign" model="ir.ui.view">
+        <field name="name">crm.lead.form.assign</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_suggest_user" type="object" string="Suggest Salesperson"
+                        invisible="won_status != 'pending' or not team_id"/>
+                <button name="action_assign_suggested" type="object" string="Assign Suggested"
+                        invisible="not ai_suggested_user_id or ai_suggested_user_id == user_id"/>
+            </xpath>
+            <xpath expr="//field[@name='tag_ids']" position="after">
+                <field name="ai_suggested_user_id" invisible="not ai_suggested_user_id"/>
+                <field name="ai_suggestion" invisible="not ai_suggested_user_id"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="crm_case_tree_view_oppor_assign" model="ir.ui.view">
+        <field name="name">crm.lead.list.opportunity.assign</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_case_tree_view_oppor"/>
+        <field name="arch" type="xml">
+            <field name="probability" position="after">
+                <field name="ai_suggested_user_id" optional="show"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="crm_case_tree_view_leads_assign" model="ir.ui.view">
+        <field name="name">crm.lead.list.lead.assign</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_case_tree_view_leads"/>
+        <field name="arch" type="xml">
+            <field name="probability" position="after">
+                <field name="ai_suggested_user_id" optional="show"/>
+            </field>
+        </field>
+    </record>
+
+    <!-- Actions menu of the lead list, for many leads at once -->
+    <record id="action_suggest_user" model="ir.actions.server">
+        <field name="name">Suggest Salesperson (AI)</field>
+        <field name="model_id" ref="crm.model_crm_lead"/>
+        <field name="binding_model_id" ref="crm.model_crm_lead"/>
+        <field name="binding_view_types">list</field>
+        <field name="state">code</field>
+        <field name="code">records.action_suggest_user()</field>
+    </record>
+    <record id="action_assign_suggested" model="ir.actions.server">
+        <field name="name">Assign Suggested Salesperson</field>
+        <field name="model_id" ref="crm.model_crm_lead"/>
+        <field name="binding_model_id" ref="crm.model_crm_lead"/>
+        <field name="binding_view_types">list</field>
+        <field name="state">code</field>
+        <field name="code">records.action_assign_suggested()</field>
+    </record>
+</odoo>

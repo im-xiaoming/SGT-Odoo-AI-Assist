@@ -10,7 +10,7 @@ MODEL = "qwen3.5:4b"
 OLLAMA_URL = "http://127.0.0.1:11434"
 TEMPERATURE = 0          # 0 = stable answers, best for numbers
 MAX_OUTPUT_TOKENS = -1  # caps each reply; None or -1 = no limit (a small model may then loop for minutes)
-CONTEXT_WINDOW = 16384  # tokens the model reads + writes per call; Ollama defaults to 4096, which cut replies off
+CONTEXT_WINDOW = 32000  # tokens the model reads + writes per call; Ollama defaults to 4096, which cut replies off
 MAX_CONTEXT_MESSAGES = 30  # recent messages the model sees; older ones stay saved
 
 # --- Memory (SQLite files) ---
