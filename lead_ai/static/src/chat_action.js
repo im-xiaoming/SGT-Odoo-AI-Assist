@@ -22,6 +22,16 @@ function renderText(text) {
     return markup(htmlEscape(text).toString().replace(TABLE, renderTable).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"));
 }
 
+// Context levels: reply length cap, Ollama context window, recent messages the model reads.
+const LEVELS = [
+    { key: "low", label: "Thấp", hint: "Nhanh, ít tốn tài nguyên; nhớ 10 tin gần nhất, trả lời ngắn.",
+      max_output_tokens: 1024, context_window: 8000, max_messages: 10 },
+    { key: "medium", label: "Vừa", hint: "Cân bằng (mặc định); nhớ 30 tin gần nhất.",
+      max_output_tokens: 4096, context_window: 32000, max_messages: 30 },
+    { key: "high", label: "Cao", hint: "Nhớ 60 tin, trả lời không giới hạn độ dài; chậm hơn và tốn RAM/token hơn.",
+      max_output_tokens: -1, context_window: 64000, max_messages: 60 },
+];
+
 export class LeadAIChat extends Component {
     static template = "lead_ai.Chat";
     static components = { LeadAIChart };
@@ -31,8 +41,14 @@ export class LeadAIChat extends Component {
     setup() {
         this.dialog = useService("dialog");
         // sessionId null = a new conversation, created on the server with the first question.
-        this.state = proxy({ sessions: [], sessionId: null, messages: [], input: "", loading: false });
+        this.state = proxy({
+            sessions: [], sessionId: null, messages: [], input: "", loading: false,
+            // settings panel: apiKey null = keep the saved key
+            showSettings: false, settings: null, apiKey: null,
+            ctx: null, contextStartId: 0,
+        });
         onWillStart(async () => {
+            this.state.settings = await rpc("/lead_ai/settings");
             this.state.sessions = await rpc("/lead_ai/sessions");
             if (this.state.sessions.length) {
                 await this.open(this.state.sessions[0].id);
@@ -45,13 +61,101 @@ export class LeadAIChat extends Component {
             return;
         }
         this.state.sessionId = sessionId;
-        this.state.messages = await rpc("/lead_ai/history", { session_id: sessionId });
+        const res = await rpc("/lead_ai/history", { session_id: sessionId });
+        this.state.messages = res.messages;
+        this.state.contextStartId = res.context_start_id;
+        await this.loadContext();
+    }
+
+    async loadContext() {
+        this.state.ctx = this.state.sessionId
+            ? await rpc("/lead_ai/context", { session_id: this.state.sessionId })
+            : null;
+    }
+
+    get modelLabel() {
+        const s = this.state.settings;
+        return s ? (s.model || s.models.default || "mặc định") + (s.provider === "openai" ? " (API)" : " (Ollama)") : "";
+    }
+
+    /** Share of the Ollama context window the last call used, or null when unknown. */
+    get ctxPercent() {
+        const s = this.state.settings, ctx = this.state.ctx;
+        const win = s?.provider === "ollama" ? (s.context_window || 32000) : 0; // 32000 = agent's config.py default
+        return win && ctx?.tokens != null ? Math.min(100, Math.round((100 * ctx.tokens) / win)) : null;
+    }
+
+    levels = LEVELS;
+
+    /** Level matching the saved numbers; all zeros = agent defaults = medium. */
+    get level() {
+        const s = this.state.settings;
+        if (!s.max_output_tokens && !s.context_window && !s.max_messages) {
+            return "medium";
+        }
+        return LEVELS.find((l) => l.max_output_tokens === s.max_output_tokens &&
+            l.context_window === s.context_window && l.max_messages === s.max_messages)?.key;
+    }
+
+    get levelHint() {
+        return LEVELS.find((l) => l.key === this.level)?.hint || "Tùy chỉnh";
+    }
+
+    setLevel(key) {
+        const { max_output_tokens, context_window, max_messages } = LEVELS.find((l) => l.key === key);
+        Object.assign(this.state.settings, { max_output_tokens, context_window, max_messages });
+    }
+
+    toggleSettings() {
+        this.state.showSettings = !this.state.showSettings;
+    }
+
+    setKey(ev) {
+        this.state.apiKey = ev.target.value || null;
+    }
+
+    removeKey() {
+        this.state.apiKey = "";
+        return this.saveSettings();
+    }
+
+    ctxText(key) {
+        const v = this.state.ctx[key];
+        return v === null || v === undefined ? "?" : v;
+    }
+
+    async saveSettings() {
+        const { models, has_key, ...values } = this.state.settings;
+        this.state.settings = await rpc("/lead_ai/settings/save", { values: { ...values, api_key: this.state.apiKey } });
+        this.state.apiKey = null;
+        this.state.showSettings = false;
+    }
+
+    async contextAction(kind) {
+        const run = async () => {
+            this.state.loading = true;
+            try {
+                this.state.ctx = await rpc(`/lead_ai/context/${kind}`, { session_id: this.state.sessionId });
+                this.state.contextStartId = this.state.messages.at(-1)?.id || 0;
+            } finally {
+                this.state.loading = false;
+            }
+        };
+        if (kind === "compact") {
+            return run();
+        }
+        this.dialog.add(ConfirmationDialog, {
+            body: "Trợ lý sẽ quên nội dung trước đó của cuộc trò chuyện này (tin nhắn vẫn hiển thị). Tiếp tục?",
+            confirm: run,
+        });
     }
 
     newChat() {
         if (!this.state.loading) {
             this.state.sessionId = null;
             this.state.messages = [];
+            this.state.ctx = null;
+            this.state.contextStartId = 0;
         }
     }
 
@@ -81,6 +185,7 @@ export class LeadAIChat extends Component {
             this.state.messages.push(res.message);
             this.state.sessionId = res.session_id;
             this.state.sessions = await rpc("/lead_ai/sessions"); // new or reordered conversation
+            await this.loadContext();
         } catch (e) {
             const msg = e.data?.message || e.message || String(e);
             this.state.messages.push({ role: "assistant", content: msg, charts: [], error: true });

@@ -19,6 +19,68 @@
                 </t>
             </div>
             <div class="d-flex flex-column flex-grow-1 p-3 overflow-hidden">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="badge text-bg-light border" title="Model đang dùng" t-out="this.modelLabel"/>
+                    <button class="btn btn-light btn-sm ms-auto" title="Chọn model và API key"
+                            t-on-click="() => this.toggleSettings()">
+                        <i class="oi me-1" data-icon="settings" role="img"/>Model
+                    </button>
+                </div>
+                <div t-if="this.state.showSettings" class="card card-body mb-2" style="max-width: 640px">
+                    <t t-set="st" t-value="this.state.settings"/>
+                    <div class="row g-2">
+                        <label class="col-6">Nhà cung cấp
+                            <select class="form-select form-select-sm" t-model.proxy="this.state.settings.provider">
+                                <option value="ollama">Ollama (máy local)</option>
+                                <option value="openai">API kiểu OpenAI (OpenAI, Anthropic, Gemini, OpenRouter...)</option>
+                            </select>
+                        </label>
+                        <label class="col-6">Model
+                            <input class="form-control form-control-sm" list="lead_ai_models" t-model.proxy="this.state.settings.model"
+                                   t-att-placeholder="st.provider === 'ollama' ? (st.models.default || '') : 'vd: gpt-4.1-mini, claude-sonnet-5-5'"/>
+                            <datalist id="lead_ai_models">
+                                <t t-if="st.provider === 'ollama'" t-foreach="st.models.ollama" t-as="m" t-key="m">
+                                    <option t-att-value="m"/>
+                                </t>
+                            </datalist>
+                        </label>
+                        <label class="col-6">Base URL
+                            <input class="form-control form-control-sm" list="lead_ai_urls" t-model.proxy="this.state.settings.base_url"
+                                   t-att-placeholder="st.provider === 'ollama' ? 'http://127.0.0.1:11434' : 'https://api.openai.com/v1'"/>
+                            <datalist id="lead_ai_urls">
+                                <t t-if="st.provider === 'openai'">
+                                    <option value="https://api.openai.com/v1"/>
+                                    <option value="https://api.anthropic.com/v1/"/>
+                                    <option value="https://generativelanguage.googleapis.com/v1beta/openai/"/>
+                                    <option value="https://openrouter.ai/api/v1"/>
+                                    <option value="https://api.groq.com/openai/v1"/>
+                                </t>
+                            </datalist>
+                        </label>
+                        <label class="col-6">API key
+                            <input type="password" class="form-control form-control-sm" autocomplete="off"
+                                   t-att-disabled="st.provider === 'ollama'"
+                                   t-att-placeholder="st.has_key ? '•••••• đã lưu (để trống = giữ nguyên)' : 'Dán API key'"
+                                   t-on-input="(ev) => this.setKey(ev)"/>
+                        </label>
+                        <div class="col-12">
+                            <div class="mb-1">Mức ngữ cảnh</div>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <t t-foreach="this.levels" t-as="lv" t-key="lv.key">
+                                    <button type="button" t-att-class="'btn ' + (this.level === lv.key ? 'btn-primary' : 'btn-outline-secondary')"
+                                            t-on-click="() => this.setLevel(lv.key)" t-out="lv.label"/>
+                                </t>
+                            </div>
+                            <div class="small text-muted mt-1" t-out="this.levelHint"/>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2 mt-2">
+                        <button class="btn btn-primary btn-sm" t-on-click="() => this.saveSettings()">Lưu</button>
+                        <button t-if="st.has_key" class="btn btn-link btn-sm text-danger"
+                                t-on-click="() => this.removeKey()">Xóa API key</button>
+                        <small class="text-muted align-self-center ms-auto">Áp dụng từ câu hỏi tiếp theo, cho mọi cuộc trò chuyện của bạn.</small>
+                    </div>
+                </div>
                 <div class="flex-grow-1 overflow-auto mb-3">
                     <div t-if="!this.state.messages.length" class="text-muted">
                         Hỏi về lead, ví dụ: "Nguồn nào có tỉ lệ thắng cao nhất?" hoặc "Vẽ biểu đồ số lead theo quý năm 2024".
@@ -31,8 +93,22 @@
                                 <LeadAIChart chart="c"/>
                             </t>
                         </div>
+                        <div t-if="m.id and m.id === this.state.contextStartId" class="text-center text-muted small my-2 border-top pt-1">
+                            Trợ lý không còn nhớ phần trên<t t-if="this.state.ctx and this.state.ctx.summary"> (chỉ giữ bản tóm tắt)</t>
+                        </div>
                     </t>
                     <div t-if="this.state.loading" class="text-muted fst-italic">Đang phân tích...</div>
+                </div>
+                <div t-if="this.state.ctx" class="d-flex align-items-center gap-2 small text-muted mb-1">
+                    <span>Ngữ cảnh: <t t-out="this.ctxText('messages')"/> tin nhắn,
+                        <t t-out="this.ctxText('tokens')"/> token<t t-if="this.ctxPercent !== null"> (<t t-out="this.ctxPercent"/>% cửa sổ)</t></span>
+                    <div t-if="this.ctxPercent !== null" class="progress flex-grow-1" style="height: 6px; max-width: 160px">
+                        <div t-att-class="'progress-bar ' + (this.ctxPercent > 80 ? 'bg-danger' : '')" t-att-style="'width: ' + this.ctxPercent + '%'"/>
+                    </div>
+                    <button class="btn btn-link btn-sm p-0 ms-auto" t-att-disabled="this.state.loading"
+                            title="Tóm tắt cuộc trò chuyện để giảm token" t-on-click="() => this.contextAction('compact')">Tóm tắt</button>
+                    <button class="btn btn-link btn-sm p-0 text-danger" t-att-disabled="this.state.loading"
+                            title="Trợ lý quên nội dung trước đó" t-on-click="() => this.contextAction('clear')">Xóa ngữ cảnh</button>
                 </div>
                 <div class="d-flex gap-2">
                     <textarea class="form-control" rows="2" placeholder="Nhập câu hỏi, Enter để gửi (Shift+Enter xuống dòng)"

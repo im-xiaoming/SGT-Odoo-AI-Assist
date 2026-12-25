@@ -1,4 +1,5 @@
 import asyncio
+import os
 import sys
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -16,10 +17,12 @@ from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_ollama import ChatOllama
+from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.config import get_store
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
+from langgraph.runtime import Runtime
 from langgraph.store.sqlite.aio import AsyncSqliteStore
 
 
@@ -183,18 +186,29 @@ async def delete_report_schedule(report_id: int, confirm: bool = False) -> dict:
     return await asyncio.to_thread(report_schedule.delete_schedule, report_id, confirm)
 
 
+def make_llm(opts: dict):
+    """Chat model from per-request settings (sent by the Odoo chat); config.py values are the defaults."""
+    max_out = opts.get("max_output_tokens") or settings.MAX_OUTPUT_TOKENS
+    if opts.get("provider") == "openai":  # any OpenAI-compatible API: OpenAI, Anthropic, Gemini, OpenRouter, Groq...
+        return ChatOpenAI(model=opts["model"], base_url=opts.get("base_url") or None, api_key=opts.get("api_key") or "none",
+                          temperature=settings.TEMPERATURE, max_tokens=None if max_out < 0 else max_out, timeout=170)
+    return ChatOllama(model=opts.get("model") or settings.MODEL, base_url=opts.get("base_url") or settings.OLLAMA_URL,
+                      temperature=settings.TEMPERATURE, reasoning=False, num_predict=max_out,
+                      num_ctx=opts.get("context_window") or settings.CONTEXT_WINDOW)
+
+
 async def build_agent():
     client = MultiServerMCPClient({
         "odoo-crm": {"transport": "stdio", "command": sys.executable,
-                     "args": [str(Path(__file__).with_name("odoo_mcp_server.py"))]},
+                     "args": [str(Path(__file__).with_name("odoo_mcp_server.py"))],
+                     "env": dict(os.environ)},  # stdio passes only a few vars by default; the server needs ODOO_* ones
     })
     tools = await client.get_tools() + [save_memory, list_report_schedules, set_report_schedule,
                                          delete_report_schedule, current_datetime]
-    llm = ChatOllama(model=settings.MODEL, base_url=settings.OLLAMA_URL, temperature=settings.TEMPERATURE,
-                     reasoning=False, num_predict=settings.MAX_OUTPUT_TOKENS,
-                     num_ctx=settings.CONTEXT_WINDOW).bind_tools(tools)
 
-    async def call_model(state: MessagesState, config: RunnableConfig):
+    async def call_model(state: MessagesState, config: RunnableConfig, runtime: Runtime[dict]):
+        opts = runtime.context or {}
+        llm = make_llm(opts).bind_tools(tools)
         # Store: long-term memory shared by every conversation of this user.
         memories = await get_store().asearch(("memories", config["configurable"]["user_id"]))
         # shortcut: server clock/timezone (UTC+7 here) stands in for the user's Odoo tz; use res.users.tz if users span zones.
@@ -202,10 +216,12 @@ async def build_agent():
         if memories:
             system += "\n\nWhat you know about this user:\n" + "\n".join(f"- {m.value['fact']}" for m in memories)
         recent = trim_messages(state["messages"], strategy="last", token_counter=len,
-                               max_tokens=settings.MAX_CONTEXT_MESSAGES, start_on="human")
+                               max_tokens=opts.get("max_messages") or settings.MAX_CONTEXT_MESSAGES,
+                               start_on="human")
         return {"messages": [await llm.ainvoke([("system", system)] + recent)]}
 
-    graph = StateGraph(MessagesState)
+    # context = per-request model settings (incl. API key); unlike config it is never written to the checkpoint DB.
+    graph = StateGraph(MessagesState, context_schema=dict)
     graph.add_node("model", call_model)
     graph.add_node("tools", ToolNode(tools))
     graph.add_edge(START, "model")

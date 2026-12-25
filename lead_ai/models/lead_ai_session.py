@@ -11,3 +11,6 @@ class LeadAISession(models.Model):
                               default=lambda self: self.env.user)
     last_message_at = fields.Datetime(default=fields.Datetime.now)
     message_ids = fields.One2many("lead_ai.message", "session_id")
+    # Context manager: messages up to this id are no longer sent to the agent (cleared or summarized).
+    context_start_id = fields.Integer()
+    context_summary = fields.Text()

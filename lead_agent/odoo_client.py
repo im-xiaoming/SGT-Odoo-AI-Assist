@@ -10,7 +10,7 @@ socket.setdefaulttimeout(60)
 
 _c = json.loads(config.ODOO_CONN_FILE.read_text(encoding="utf-8"))
 
-URL = _c["url"].replace("//localhost", "//127.0.0.1")
+URL = config.ODOO_URL or _c["url"].replace("//localhost", "//127.0.0.1")
 UID = xmlrpc.client.ServerProxy(f"{URL}/xmlrpc/2/common").authenticate(_c["db"], _c["login"], _c["key"], {})
 
 

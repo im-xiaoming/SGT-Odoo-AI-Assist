@@ -1,3 +1,4 @@
 id,name,model_id,group_id/id,operation,domain
 lead_ai_message_own,Own AI chat messages,lead_ai.message,sales_team.group_sale_manager,crud,"[('user_id', '=', user.id)]"
 lead_ai_session_own,Own AI conversations,lead_ai.session,sales_team.group_sale_manager,crud,"[('user_id', '=', user.id)]"
+lead_ai_settings_own,Own AI settings,lead_ai.settings,sales_team.group_sale_manager,crud,"[('user_id', '=', user.id)]"

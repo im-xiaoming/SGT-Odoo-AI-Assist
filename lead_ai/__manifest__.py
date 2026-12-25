@@ -1,6 +1,6 @@
 {
     "name": "Lead AI Assistant",          # display name in Apps
-    "version": "1.1",
+    "version": "1.2",
     "summary": "Chatbot phân tích lead và vẽ biểu đồ",
     "depends": ["crm"],
     "external_dependencies": {"python": ["requests"]},
