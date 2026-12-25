@@ -30,6 +30,16 @@ uvicorn api:app --host 127.0.0.1 --port 8100
 
 Settings (model, context size, cache...) are in `lead_agent/config.py`. Chat history and memory go to `lead_agent/data/`.
 
+Or run the agent and both ML APIs (`lead_mlops` 8200, `lead_assign` 8300) from Docker Hub, no Python setup needed. Odoo and Ollama stay on the host; `odoo_conn.json` (step 4) is mounted, not baked in:
+
+```
+./run.sh docker-up      # pull nguyenminh079/lead-{agent,mlops,assign} and start them on 127.0.0.1
+./run.sh docker-logs
+./run.sh docker-down
+```
+
+`./run.sh` with no argument lists the other commands (local runs, training, MLflow UI). Images are built from the full project folder (this repo next to `lead_mlops/` and `lead_assign/`) with `docker compose build`; see `docker/`.
+
 ## Notes
 
 - Win-probability answers need the `lead_mlops` API running on port 8200 (separate repo).

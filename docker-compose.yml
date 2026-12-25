@@ -1,0 +1,30 @@
+# Odoo and Ollama run on the host; the three APIs run here.
+# Run from images on Docker Hub: ./run.sh docker-up  (building needs the full project folder, see docker/).
+name: odoo_lead_sim
+# Ports are bound to 127.0.0.1 only: Odoo (on the host) reaches them as before, nothing else can.
+services:
+  lead-mlops:
+    image: nguyenminh079/lead-mlops:1.0
+    build: { context: .., dockerfile: odoo_addons/docker/mlops.Dockerfile }
+    ports: ["127.0.0.1:8200:8200"]
+
+  lead-assign:
+    image: nguyenminh079/lead-assign:1.0
+    build: { context: .., dockerfile: odoo_addons/docker/assign.Dockerfile }
+    ports: ["127.0.0.1:8300:8300"]
+
+  lead-agent:
+    image: nguyenminh079/lead-agent:1.0
+    build: { context: .., dockerfile: odoo_addons/docker/agent.Dockerfile }
+    ports: ["127.0.0.1:8100:8100"]
+    environment:
+      ODOO_URL: http://host.docker.internal:8069
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - ./odoo_conn.json:/run/secrets/odoo_conn.json:ro
+      - agent-data:/app/data
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on: [lead-mlops]
+
+volumes:
+  agent-data:
