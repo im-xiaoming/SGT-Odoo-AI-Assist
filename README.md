@@ -38,6 +38,8 @@ Or run the agent and both ML APIs (`lead_mlops` 8200, `lead_assign` 8300) from D
 ./run.sh docker-down
 ```
 
+To change image tag, ports, Odoo/Ollama URLs or timezone: `cp .env.example .env` and edit `.env`.
+
 `./run.sh` with no argument lists the other commands (local runs, training, MLflow UI). Images are built from the full project folder (this repo next to `lead_mlops/` and `lead_assign/`) with `docker compose build`; see `docker/`.
 
 ## Notes

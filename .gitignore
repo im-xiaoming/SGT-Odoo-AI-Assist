@@ -2,3 +2,4 @@
 odoo_conn.json
 __pycache__/
 lead_agent/data/
+.env
